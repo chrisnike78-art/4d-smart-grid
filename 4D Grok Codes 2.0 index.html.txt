@@ -1,0 +1,634 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>4D Smart Grid</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      min-height: 100vh;
+      margin: 0;
+      padding: 20px;
+      background: #f4f6f9;
+    }
+    
+    body.dark {
+      background: #181818;
+    }
+    
+    .card {
+      background: #fff;
+      padding: 24px;
+      border-radius: 16px;
+      box-shadow: 0 8px 32px rgba(0,0,0,0.1);
+      text-align: center;
+      width: 100%;
+      max-width: 400px;
+    }
+    
+    body.dark .card {
+      background: #2a2a2a;
+      box-shadow: 0 8px 32px rgba(0,0,0,0.3);
+    }
+    
+    h2 {
+      margin: 0 0 16px 0;
+      color: #1f2937;
+      font-size: 22px;
+      font-weight: 600;
+    }
+    
+    body.dark h2 {
+      color: #f9fafb;
+    }
+    
+    input {
+      padding: 10px 14px;
+      font-size: 16px;
+      margin-bottom: 12px;
+      width: 100%;
+      text-align: center;
+      border: 2px solid #e5e7eb;
+      border-radius: 6px;
+    }
+    
+    body.dark input {
+      background: #374151;
+      border-color: #4b5563;
+      color: #f9fafb;
+    }
+    
+    button {
+      padding: 10px 20px;
+      font-size: 15px;
+      background: #5D5CDE;
+      color: #fff;
+      border: none;
+      border-radius: 6px;
+      cursor: pointer;
+      font-weight: 500;
+      transition: background-color 0.2s;
+    }
+    
+    button:hover {
+      background: #4c4bbd;
+    }
+    
+    .grid {
+      margin-top: 18px;
+      font-size: 28px;
+      display: grid;
+      grid-template-columns: repeat(4, auto);
+      gap: 0;
+      line-height: 1;
+      font-weight: 700;
+      justify-content: center;
+    }
+    
+    .digit {
+      padding: 0;
+      margin: 0;
+      text-align: center;
+      background: none;
+      color: #374151;
+      cursor: pointer;
+      outline: none;
+      border: none;
+    }
+    
+    .digit:hover {
+      opacity: 0.7;
+    }
+    
+    .digit:focus {
+      opacity: 0.7;
+    }
+    
+    body.dark .digit {
+      color: #f9fafb;
+    }
+    
+    .predicted {
+      background: #dcfce7 !important;
+      border-color: #16a34a !important;
+    }
+    
+    body.dark .predicted {
+      background: #15803d !important;
+      border-color: #22c55e !important;
+    }
+    
+    .seed {
+      color: #059669;
+      font-weight: 800;
+    }
+    
+    body.dark .seed {
+      color: #34d399;
+    }
+    
+    /* Modal styles */
+    .modal {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      background: rgba(0, 0, 0, 0.5);
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      z-index: 1000;
+    }
+    
+    .modal-content {
+      background: #fff;
+      padding: 24px;
+      border-radius: 12px;
+      box-shadow: 0 8px 32px rgba(0,0,0,0.2);
+      max-width: 300px;
+      width: 90%;
+      text-align: center;
+    }
+    
+    body.dark .modal-content {
+      background: #2a2a2a;
+      color: #f9fafb;
+    }
+    
+    .modal-button {
+      margin-top: 16px;
+      padding: 8px 16px;
+      background: #5D5CDE;
+      color: white;
+      border: none;
+      border-radius: 6px;
+      cursor: pointer;
+      font-size: 14px;
+    }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h2>4D Smart Grid</h2>
+    <div style="display: flex; gap: 12px; justify-content: center;">
+      <button onclick="predictGrid()">Predict</button>
+      <button onclick="clearGrid()">Clear Grid</button>
+    </div>
+    <div id="grid" class="grid"></div>
+  </div>
+
+  <script>
+    // Dark mode detection
+    if (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) {
+        document.documentElement.classList.add('dark');
+    }
+    window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', event => {
+        if (event.matches) {
+            document.documentElement.classList.add('dark');
+        } else {
+            document.documentElement.classList.remove('dark');
+        }
+    });
+
+    function showAlert(message) {
+      const modal = document.createElement('div');
+      modal.className = 'modal';
+      modal.innerHTML = `
+        <div class="modal-content">
+          <p>${message}</p>
+          <button class="modal-button" onclick="this.closest('.modal').remove()">OK</button>
+        </div>
+      `;
+      document.body.appendChild(modal);
+    }
+
+    // Initialize the grid on page load
+    function initializeGrid() {
+      const gridContainer = document.getElementById("grid");
+      gridContainer.innerHTML = "";
+      
+      // Create 12 editable cells (3x4 grid)
+      for (let i = 0; i < 12; i++) {
+        const div = document.createElement('div');
+        div.className = 'digit';
+        div.contentEditable = true;
+        div.textContent = '•';
+        
+        // Add input validation
+        div.addEventListener('input', function(e) {
+          let value = e.target.textContent.replace(/[^0-9]/g, '');
+          if (value.length > 1) {
+            value = value.slice(-1);
+          }
+          e.target.textContent = value || '•';
+          
+          // Auto-navigate to next cell when a digit is entered
+          if (value && value !== '•') {
+            setTimeout(() => {
+              navigateGrid(i, 'ArrowRight');
+            }, 50);
+          }
+          
+          // Move cursor to end
+          const range = document.createRange();
+          const sel = window.getSelection();
+          range.selectNodeContents(e.target);
+          range.collapse(false);
+          sel.removeAllRanges();
+          sel.addRange(range);
+        });
+        
+        // Handle key navigation
+        div.addEventListener('keydown', function(e) {
+          if (e.key === 'ArrowLeft' || e.key === 'ArrowRight' || 
+              e.key === 'ArrowUp' || e.key === 'ArrowDown') {
+            e.preventDefault();
+            navigateGrid(i, e.key);
+          } else if (e.key === 'Enter') {
+            e.preventDefault();
+            navigateGrid(i, 'ArrowDown');
+          } else if (e.key === 'Backspace') {
+            e.preventDefault();
+            // Clear current cell
+            e.target.textContent = '•';
+            e.target.classList.remove('predicted');
+            // Navigate to previous cell
+            setTimeout(() => {
+              navigateGrid(i, 'ArrowLeft');
+            }, 50);
+          }
+        });
+        
+        gridContainer.appendChild(div);
+      }
+    }
+    
+    function navigateGrid(currentIndex, direction) {
+      const cells = document.querySelectorAll('.digit');
+      let nextIndex = currentIndex;
+      
+      switch(direction) {
+        case 'ArrowLeft':
+          nextIndex = currentIndex > 0 ? currentIndex - 1 : 11;
+          break;
+        case 'ArrowRight':
+          nextIndex = currentIndex < 11 ? currentIndex + 1 : 0;
+          break;
+        case 'ArrowUp':
+          nextIndex = currentIndex >= 4 ? currentIndex - 4 : currentIndex + 8;
+          break;
+        case 'ArrowDown':
+          nextIndex = currentIndex < 8 ? currentIndex + 4 : currentIndex - 8;
+          break;
+      }
+      
+      cells[nextIndex].focus();
+    }
+    
+    function clearGrid() {
+      const cells = document.querySelectorAll('.digit');
+      cells.forEach(cell => {
+        cell.textContent = '•';
+        cell.classList.remove('predicted');
+      });
+    }
+    
+    function predictGrid() {
+      const cells = document.querySelectorAll('.digit');
+      const currentValues = Array.from(cells).map(cell => cell.textContent.trim());
+      
+      // Clear previous predictions
+      cells.forEach(cell => cell.classList.remove('predicted'));
+      
+      // Find empty cells
+      const emptyCells = [];
+      const filledCells = [];
+      
+      currentValues.forEach((value, index) => {
+        if (value === '•' || value === '') {
+          emptyCells.push(index);
+        } else {
+          filledCells.push({ index, value: parseInt(value) });
+        }
+      });
+      
+      if (emptyCells.length === 0) {
+        showAlert('Grid is already complete!');
+        return;
+      }
+      
+      // Prediction algorithm based on patterns
+      const predictions = predictMissingValues(currentValues, emptyCells, filledCells);
+      
+      // Fill in predictions
+      predictions.forEach(({ index, value }) => {
+        cells[index].textContent = value;
+        cells[index].classList.add('predicted');
+      });
+    }
+    
+    function predictMissingValues(currentValues, emptyCells, filledCells) {
+      const predictions = [];
+      
+      // Count current digit frequencies
+      const digitCounts = {};
+      for (let i = 0; i <= 9; i++) digitCounts[i] = 0;
+      
+      filledCells.forEach(cell => {
+        digitCounts[cell.value]++;
+      });
+      
+      // Create a copy for prediction processing
+      let workingValues = [...currentValues];
+      
+      // Get missing digits (0-9 that haven't been used yet)
+      let missingDigits = [];
+      for (let i = 0; i <= 9; i++) {
+        if (digitCounts[i] === 0) {
+          missingDigits.push(i);
+        }
+      }
+      
+      // Get digits that can be duplicated (used once, can use once more)
+      let duplicableDigits = [];
+      for (let i = 0; i <= 9; i++) {
+        if (digitCounts[i] === 1) {
+          duplicableDigits.push(i);
+        }
+      }
+      
+      // Sort empty cells by prediction confidence (process easier ones first)
+      const sortedEmptyCells = emptyCells.sort((a, b) => {
+        const confA = getPredictionConfidence(workingValues, a);
+        const confB = getPredictionConfidence(workingValues, b);
+        return confB - confA; // Higher confidence first
+      });
+      
+      // Predict each empty cell
+      for (const cellIndex of sortedEmptyCells) {
+        const row = Math.floor(cellIndex / 4);
+        const col = cellIndex % 4;
+        
+        // Determine candidates
+        let candidates = [];
+        if (missingDigits.length > 0) {
+          candidates = [...missingDigits];
+        } else if (duplicableDigits.length > 0) {
+          candidates = duplicableDigits.filter(d => digitCounts[d] < 2);
+        } else {
+          // Fallback: any digit with count < 2
+          for (let i = 0; i <= 9; i++) {
+            if (digitCounts[i] < 2) {
+              candidates.push(i);
+            }
+          }
+        }
+        
+        if (candidates.length === 0) continue;
+        
+        // Score each candidate
+        let bestScore = -1;
+        let bestDigit = null;
+        
+        for (const cand of candidates) {
+          const testWorking = [...workingValues];
+          testWorking[cellIndex] = cand.toString();
+          
+          let score = 0;
+          
+          // Check row
+          const rowVals = testWorking.slice(row * 4, row * 4 + 4);
+          if (hasPattern(rowVals)) score += 2; // Higher weight for rows
+          
+          // Check column
+          const colVals = [0, 1, 2].map(r => testWorking[r * 4 + col]);
+          if (hasPattern(colVals)) score += 1;
+          
+          // Check diagonals if applicable
+          if (row === col) {
+            const diag1Vals = [testWorking[0], testWorking[5], testWorking[10]];
+            if (hasPattern(diag1Vals)) score += 1;
+          }
+          if (col === 3 - row) {
+            const diag2Vals = [testWorking[3], testWorking[6], testWorking[9]];
+            if (hasPattern(diag2Vals)) score += 1;
+          }
+          
+          // Bonus for digit balance
+          const tempCounts = { ...digitCounts };
+          tempCounts[cand]++;
+          const maxCount = Math.max(...Object.values(tempCounts));
+          const minCount = Math.min(...Object.values(tempCounts));
+          if (maxCount - minCount <= 1) score += 0.5; // Encourage even distribution
+          
+          if (score > bestScore) {
+            bestScore = score;
+            bestDigit = cand;
+          }
+        }
+        
+        if (bestDigit === null) {
+          // Fallback if no best
+          bestDigit = candidates[0];
+        }
+        
+        // Ensure value is within 0-9
+        let predictedValue = ((bestDigit % 10) + 10) % 10;
+        
+        // Update working values and digit counts for subsequent predictions
+        workingValues[cellIndex] = predictedValue.toString();
+        digitCounts[predictedValue]++;
+        
+        // Update missing and duplicable digits lists
+        if (missingDigits.includes(predictedValue)) {
+          missingDigits.splice(missingDigits.indexOf(predictedValue), 1);
+          duplicableDigits.push(predictedValue);
+        } else if (duplicableDigits.includes(predictedValue)) {
+          duplicableDigits.splice(duplicableDigits.indexOf(predictedValue), 1);
+        }
+        
+        predictions.push({ index: cellIndex, value: predictedValue });
+      }
+      
+      return predictions;
+    }
+    
+    // Pattern consistency checkers
+    
+    function isConsistentWithArithmetic(values) {
+      const nums = values.map(v => (v === '•' || v === '' ? null : parseInt(v)));
+      let steps = [];
+      for (let i = 0; i < nums.length - 1; i++) {
+        if (nums[i] !== null && nums[i + 1] !== null) {
+          steps.push(nums[i + 1] - nums[i]);
+        }
+      }
+      if (steps.length === 0) return false;
+      const firstStep = steps[0];
+      return steps.every(s => s === firstStep);
+    }
+    
+    function isConsistentWithGeometric(values) {
+      const nums = values.map(v => (v === '•' || v === '' ? null : parseInt(v)));
+      let ratios = [];
+      for (let i = 0; i < nums.length - 1; i++) {
+        if (nums[i] !== null && nums[i + 1] !== null && nums[i] !== 0) {
+          ratios.push(nums[i + 1] / nums[i]);
+        }
+      }
+      if (ratios.length === 0) return false;
+      const firstRatio = ratios[0];
+      return ratios.every(r => r === firstRatio);
+    }
+    
+    function isConsistentWithFibonacci(values) {
+      const nums = values.map(v => (v === '•' || v === '' ? null : parseInt(v)));
+      let hasFib = false;
+      for (let i = 0; i < nums.length - 2; i++) {
+        if (nums[i] !== null && nums[i + 1] !== null && nums[i + 2] !== null) {
+          if (nums[i + 2] === (nums[i] + nums[i + 1]) % 10) {
+            hasFib = true;
+          }
+        }
+      }
+      return hasFib;
+    }
+    
+    function isConsistentWithAlternating(values) {
+      const nums = values.map(v => (v === '•' || v === '' ? null : parseInt(v)));
+      let even = [], odd = [];
+      for (let i = 0; i < nums.length; i++) {
+        if (nums[i] !== null) {
+          (i % 2 === 0 ? even : odd).push(nums[i]);
+        }
+      }
+      const filledCount = even.length + odd.length;
+      if (filledCount < 2) return false;
+      const evenConsistent = even.length <= 1 || even.every(e => e === even[0]);
+      const oddConsistent = odd.length <= 1 || odd.every(o => o === odd[0]);
+      return evenConsistent && oddConsistent;
+    }
+    
+    function isConsistentWithPalindrome(values) {
+      const nums = values.map(v => (v === '•' || v === '' ? null : parseInt(v)));
+      let consistent = true;
+      let filledPairs = 0;
+      for (let i = 0; i < Math.floor(nums.length / 2); i++) {
+        const left = nums[i], right = nums[nums.length - 1 - i];
+        if (left !== null && right !== null) {
+          filledPairs++;
+          if (left !== right) consistent = false;
+        }
+      }
+      return consistent && filledPairs >= 1;
+    }
+    
+    function isConsistentWithSquare(values) {
+      const nums = values.map(v => (v === '•' || v === '' ? null : parseInt(v)));
+      let filledCount = 0;
+      let consistent = true;
+      for (let i = 0; i < nums.length; i++) {
+        if (nums[i] !== null) {
+          filledCount++;
+          if (nums[i] !== (i ** 2 % 10)) consistent = false;
+        }
+      }
+      return consistent && filledCount >= 2;
+    }
+    
+    function isConsistentWithCube(values) {
+      const nums = values.map(v => (v === '•' || v === '' ? null : parseInt(v)));
+      let filledCount = 0;
+      let consistent = true;
+      for (let i = 0; i < nums.length; i++) {
+        if (nums[i] !== null) {
+          filledCount++;
+          if (nums[i] !== (i ** 3 % 10)) consistent = false;
+        }
+      }
+      return consistent && filledCount >= 2;
+    }
+    
+    function isConsistentWithPowerOf2(values) {
+      const nums = values.map(v => (v === '•' || v === '' ? null : parseInt(v)));
+      let filledCount = 0;
+      let consistent = true;
+      for (let i = 0; i < nums.length; i++) {
+        if (nums[i] !== null) {
+          filledCount++;
+          if (nums[i] !== (2 ** i % 10)) consistent = false;
+        }
+      }
+      return consistent && filledCount >= 2;
+    }
+    
+    function isConsistentWithTriangular(values) {
+      const nums = values.map(v => (v === '•' || v === '' ? null : parseInt(v)));
+      let filledCount = 0;
+      let consistent = true;
+      for (let i = 0; i < nums.length; i++) {
+        if (nums[i] !== null) {
+          filledCount++;
+          if (nums[i] !== ((i * (i + 1) / 2) % 10)) consistent = false;
+        }
+      }
+      return consistent && filledCount >= 2;
+    }
+    
+    function isConsistentWithConstant(values) {
+      const nums = values.map(v => (v === '•' || v === '' ? null : parseInt(v)));
+      const filled = nums.filter(n => n !== null);
+      if (filled.length < 2) return false;
+      return filled.every(f => f === filled[0]);
+    }
+    
+    function hasPattern(values) {
+      return isConsistentWithArithmetic(values) ||
+             isConsistentWithGeometric(values) ||
+             isConsistentWithFibonacci(values) ||
+             isConsistentWithAlternating(values) ||
+             isConsistentWithPalindrome(values) ||
+             isConsistentWithSquare(values) ||
+             isConsistentWithCube(values) ||
+             isConsistentWithPowerOf2(values) ||
+             isConsistentWithTriangular(values) ||
+             isConsistentWithConstant(values);
+    }
+    
+    // Other helper functions
+    
+    function getPredictionConfidence(values, cellIndex) {
+      const row = Math.floor(cellIndex / 4);
+      const col = cellIndex % 4;
+      
+      // Count filled neighbors (higher = more confident)
+      let filledNeighbors = 0;
+      const rowValues = values.slice(row * 4, row * 4 + 4);
+      const colValues = [0, 1, 2].map(r => values[r * 4 + col]);
+      
+      rowValues.forEach(v => { if (v !== '•' && v !== '') filledNeighbors++; });
+      colValues.forEach(v => { if (v !== '•' && v !== '') filledNeighbors++; });
+      
+      return filledNeighbors;
+    }
+    
+    function isDigitAllowed(digit, digitCounts) {
+      return digitCounts[digit] < 2;
+    }
+
+    // Initialize the grid when the page loads
+    document.addEventListener('DOMContentLoaded', function() {
+      initializeGrid();
+    });
+  </script>
+</body>
+</html>
